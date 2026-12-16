@@ -1,0 +1,37 @@
+{
+  "CLIProxyAPI_8.1.28_darwin_aarch64.tar.gz": {
+    "version": "v8.1.28",
+    "sha256": "e49c57565287d3a3c0df80245a75157a84d79dc727e081b0d13468fb75b18a44",
+    "url": "https://github.com/router-for-me/CLIProxyAPI/releases/download/v8.1.28/CLIProxyAPI_8.1.28_darwin_aarch64.tar.gz"
+  },
+  "CLIProxyAPI_8.1.28_darwin_amd64.tar.gz": {
+    "version": "v8.1.28",
+    "sha256": "00c6a4de48f161c746e3bea4ae70f7f7af93627aa1762c606b5c47b756076303",
+    "url": "https://github.com/router-for-me/CLIProxyAPI/releases/download/v8.1.28/CLIProxyAPI_8.1.28_darwin_amd64.tar.gz"
+  },
+  "CLIProxyAPI_8.1.28_linux_aarch64.tar.gz": {
+    "version": "v8.1.28",
+    "sha256": "cf528fe9d92a28deb75d30151b0770d774251c33562bf690e53cf47d09992639",
+    "url": "https://github.com/router-for-me/CLIProxyAPI/releases/download/v8.1.28/CLIProxyAPI_8.1.28_linux_aarch64.tar.gz"
+  },
+  "CLIProxyAPI_8.1.28_windows_aarch64.zip": {
+    "version": "v8.1.28",
+    "sha256": "c5eb3d54459fbc87d11c6b7cb1ea59c4be021cbb5fce4071e3bf59dc4a2fc123",
+    "url": "https://github.com/router-for-me/CLIProxyAPI/releases/download/v8.1.28/CLIProxyAPI_8.1.28_windows_aarch64.zip"
+  },
+  "CLIProxyAPI_8.1.28_windows_amd64.zip": {
+    "version": "v8.1.28",
+    "sha256": "003789170d6e088d2e4af80d9b6f33cffa05257f482dc7d5fda3f32d245dedcb",
+    "url": "https://github.com/router-for-me/CLIProxyAPI/releases/download/v8.1.28/CLIProxyAPI_8.1.28_windows_amd64.zip"
+  },
+  "management.html": {
+    "version": "v1.29.8",
+    "sha256": "23a5c358055c0b9b7b1e80111d9e41c12de9aaa6017de4d0ecbccfb5c8ba8a56",
+    "url": "https://github.com/router-for-me/Cli-Proxy-API-Management-Center/releases/download/v1.29.8/management.html"
+  },
+  "CLIProxy_2.4.apk": {
+    "version": "v2.4",
+    "sha256": "7ecf4f5b3593f8f9a8e4a2390bba9744663a0cec92b1032712ace83370dc6e01",
+    "url": "https://github.com/Elas0415/CLIProxyAPI-Android/releases/download/v2.4/CLIProxy_2.4.apk"
+  }
+}

@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#f5f7f6" />
+    <title>CPA Dock · 本机控制台</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/app.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <img src="/mark.svg" alt="" width="38" height="38" /><strong>CPA Dock</strong
+        ><span class="ver" id="ver">本机控制台</span><span class="platform" id="platform"></span
+        ><button type="button" class="icon-btn" data-action="quit" title="退出并停止服务">
+          <svg><use href="#power" /></svg><span>退出</span>
+        </button>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="hero" aria-labelledby="title">
+        <svg
+          class="coast"
+          viewBox="0 0 540 290"
+          fill="none"
+          role="presentation"
+          preserveAspectRatio="xMaxYMax meet"
+        >
+          <defs>
+            <linearGradient id="light">
+              <stop stop-color="#fdf0bb" stop-opacity="0" />
+              <stop offset="1" stop-color="#fff0ae" stop-opacity=".72" />
+            </linearGradient>
+            <linearGradient id="sea" x1="0" x2="0.2" y1="0" y2="1">
+              <stop stop-color="#2b787b" />
+              <stop offset="1" stop-color="#123e53" />
+            </linearGradient>
+            <radialGradient id="glow">
+              <stop stop-color="#ffe8a5" />
+              <stop offset="1" stop-color="#ffde8e" stop-opacity="0" />
+            </radialGradient>
+          </defs>
+          <circle cx="463" cy="46" r="21" fill="#fff6da" />
+          <circle cx="454" cy="39" r="20" fill="#1d4856" />
+          <path d="M18 121 66 71l86 45 54-15 70 56 82-31 76 18 88-53 29 15v118H0z" fill="#2c5964" />
+          <path d="m0 129 106 2 110 54 45-17 36 7 52-28 105 17 55-30 44-6v76H0z" fill="#1a4653" />
+          <path d="M0 190h540v100H0z" fill="url(#sea)" />
+          <path
+            d="M8 218q128-41 253 5t280 6M60 246q88-31 228 8t252 3M203 202h64m-149 15h68m114 12h33m-69 11h36m-172 14h57m-82 19h75"
+            stroke="#7fbcb2"
+            opacity=".55"
+            stroke-width="2"
+          />
+          <path d="M297 200l35-16 50-10 64 2 47-22 47-7v143H381l-81-28 64-12 12-19-79-12z" fill="#102e41" />
+          <path d="m295 202 37-18 50-9 64 2 47-22 47-8v9l-54 11-37 20-81 1z" fill="#589e8b" />
+          <path d="M388 86 24 0H0v175l388-79Z" fill="url(#light)" />
+          <path d="M367 183 382 93h26l14 90" fill="#e8e8d8" />
+          <path d="M399 93h9l14 90h-21z" fill="#8db0ac" />
+          <path d="M378 113h32l2 13h-36zm-7 42h46l2 12h-50z" fill="#d27c5e" />
+          <path d="M372 95h45v6h-45zm5-19h35v19h-35zm-5 0 23-21 22 21z" fill="#0a2636" />
+          <path d="M395 60V45" stroke="#0a2636" stroke-width="3" />
+          <path d="M381 80h27v13h-27z" fill="#ffe6a5" />
+          <path d="M392 80v13m9-13v13" stroke="#183749" stroke-width="2" />
+          <circle cx="391" cy="86" r="32" fill="url(#glow)" opacity=".75" />
+          <path d="M388 183v-13q7-8 14 0v13zm-1-37v-10h7v10zm38 29v-15l19-14 17 14v15z" fill="#112c3b" />
+          <path d="M421 160l23-17 21 17z" fill="#ed9877" />
+          <path d="M431 162h7v7h-7zm15 0h7v7h-7z" fill="#ffdd91" />
+          <path
+            d="M192 91q7-3 13 5 6-7 13-5m16-22q6-1 10 4 5-6 10-5m35 30q6-2 10 4 7-6 11-4"
+            stroke="#e0eee1"
+            stroke-width="2"
+            stroke-linecap="round"
+          />
+          <path d="M234 209h34l-7 7h-19z" fill="#0f3244" />
+          <path d="M251 207v-24l-14 24zm3 0v-16l10 16z" fill="#fcf1d9" />
+          <g fill="#fff2c9">
+            <circle cx="315" cy="56" r="1.7" />
+            <circle cx="228" cy="31" r="1.5" />
+            <circle cx="485" cy="96" r="1.8" />
+            <circle cx="347" cy="24" r="1.2" />
+          </g>
+        </svg>
+        <div class="front">
+          <div class="caption">
+            <span class="led"></span><span id="state">连接中</span><span id="uptime"></span>
+          </div>
+          <h1 id="title">本机代理</h1>
+          <div class="address">
+            <code id="address">正在加载…</code
+            ><button class="hero-copy" id="copy-url" title="复制 API 地址" aria-label="复制 API 地址">
+              <svg><use href="#copy" /></svg>
+            </button>
+          </div>
+          <div class="hero-actions">
+            <a class="btn focus" id="panel" rel="noreferrer" target="_blank"
+              >打开管理面板 <svg><use href="#external" /></svg></a
+            ><a class="btn glass" id="siwc" rel="noreferrer" target="_blank"
+              >绑定 SIWC <svg><use href="#external" /></svg
+            ></a>
+          </div>
+        </div>
+      </section>
+      <section class="controls">
+        <div class="connection">
+          <label for="port">代理端口</label
+          ><input id="port" type="number" min="1024" max="65535" inputmode="numeric" /><button
+            class="text-btn"
+            data-action="port"
+          >
+            保存
+          </button>
+        </div>
+        <div class="control-btns">
+          <button class="btn" data-action="restart">
+            <svg><use href="#refresh" /></svg>重启</button
+          ><button class="btn" id="toggle" data-action="start">启动内核</button>
+        </div>
+      </section>
+      <div class="message" id="status" role="status">
+        <span id="message">正在连接本地服务…</span><progress id="progress" max="100" hidden></progress>
+      </div>
+      <div class="grid">
+        <section class="card versions">
+          <div class="head">
+            <h2>版本管理</h2>
+            <button class="text-btn" data-action="check">
+              <svg><use href="#refresh" /></svg><span id="check-label">检查更新</span>
+            </button>
+          </div>
+          <div class="component">
+            <div class="icon green">
+              <svg><use href="#cube" /></svg>
+            </div>
+            <div class="info"><b>CLIProxyAPI 内核</b><span id="core-ver">读取中</span></div>
+            <button class="btn small" data-action="core">更新内核</button>
+          </div>
+          <div class="component">
+            <div class="icon gold">
+              <svg><use href="#box" /></svg>
+            </div>
+            <div class="info"><b>管理面板</b><span id="panel-ver">读取中</span></div>
+            <button class="btn small" data-action="panel">更新面板</button>
+          </div>
+          <div class="bottom">
+            <button class="quiet" data-action="rollback">回退上个版本</button
+            ><button class="quiet" data-action="restore">恢复内置版本</button>
+          </div>
+        </section>
+        <section class="card access">
+          <div class="head">
+            <h2>本机访问</h2>
+            <span class="badge">仅本机</span>
+          </div>
+          <div class="component">
+            <div class="info"><b>初始管理密码</b><span>首次登录管理面板时使用</span></div>
+            <button class="btn small" data-secret="admin-key">
+              <svg><use href="#copy" /></svg>复制
+            </button>
+          </div>
+          <div class="component">
+            <div class="info"><b>API 密钥</b><span>供模型客户端使用</span></div>
+            <button class="btn small" data-secret="api-key">
+              <svg><use href="#copy" /></svg>复制
+            </button>
+          </div>
+          <div class="bottom">
+            <button class="quiet" id="help">首次使用与 SIWC</button
+            ><button class="quiet" id="location">数据目录</button>
+          </div>
+        </section>
+      </div>
+    </main>
+    <dialog id="dialog" aria-labelledby="subject">
+      <h2 id="subject"></h2>
+      <div id="detail"></div>
+      <div class="choices">
+        <button class="btn" id="cancel">取消</button><button class="btn primary" id="confirm">确定</button>
+      </div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+    <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="power" viewBox="0 0 24 24"><path d="M12 2v10M6 5a9 9 0 1 0 12 0" /></symbol>
+      <symbol id="copy" viewBox="0 0 24 24">
+        <rect x="8" y="8" width="13" height="13" rx="2" />
+        <path d="M5 16H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1" />
+      </symbol>
+      <symbol id="external" viewBox="0 0 24 24">
+        <path d="M13 3h8v8M21 3 10 14M9 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-4" />
+      </symbol>
+      <symbol id="refresh" viewBox="0 0 24 24">
+        <path d="M4 4v6h6M20 20v-6h-6M5 9a8 8 0 0 1 15 0M4 15a8 8 0 0 0 15 0" />
+      </symbol>
+      <symbol id="cube" viewBox="0 0 24 24">
+        <path d="M12 2 2 7v10l10 5 10-5V7zM2 7l10 5 10-5M12 12v10M7 4.5l10 5" />
+      </symbol>
+      <symbol id="box" viewBox="0 0 24 24">
+        <rect x="2" y="4" width="20" height="16" rx="3" />
+        <path d="M2 9h20M8 9v11" />
+      </symbol>
+    </svg>
+  </body>
+</html>
