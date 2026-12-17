@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -28,6 +29,7 @@ type display struct {
 	CanCore      bool   `json:"canCore"`
 	CanPanel     bool   `json:"canPanel"`
 	PanelEnabled bool   `json:"panelEnabled"`
+	PluginsOn    *bool  `json:"pluginsEnabled"`
 	Busy         string `json:"busy"`
 	Note         string `json:"note"`
 	Failure      string `json:"error"`
@@ -47,6 +49,7 @@ type worker struct {
 	observed  *process
 	idle      sync.WaitGroup
 	closing   bool
+	retried   bool
 }
 
 func newWorker(ctx context.Context, home, nativeDir string) *worker {
@@ -55,11 +58,17 @@ func newWorker(ctx context.Context, home, nativeDir string) *worker {
 }
 func (w *worker) status() display {
 	w.mu.Lock()
-	defer w.mu.Unlock()
 	v := w.view
 	v.Running = w.observed.alive()
 	if !v.Running && v.Busy == "" && w.observed != nil && v.Failure == "" {
 		v.Failure = "内核已退出，请检查端口或配置后重试"
+	}
+	w.mu.Unlock()
+	// The upstream panel can also edit this setting while Dock is open.
+	if v.Core != "" && v.Busy == "" {
+		if cfg, err := settings(w.home); err == nil {
+			v.PluginsOn = &cfg.Plugins.Enabled
+		}
 	}
 	return v
 }
@@ -104,7 +113,38 @@ func (w *worker) start(r release) error {
 		w.mu.Unlock()
 	}
 	w.publish()
+	if e == nil && runtime.GOOS == "android" {
+		go w.watchCore(w.child)
+	}
 	return e
+}
+
+// Android can reclaim the PRoot process without stopping the foreground
+// service. Wait on the actual process, with no polling or periodic wakeups.
+func (w *worker) watchCore(p *process) {
+	select {
+	case <-w.ctx.Done():
+		return
+	case <-p.done:
+	}
+	if p.cmd.ProcessState == nil || p.cmd.ProcessState.Success() {
+		return
+	}
+	select {
+	case <-w.ctx.Done():
+	case <-time.After(3 * time.Second):
+		w.recoverCore(p)
+	}
+}
+
+func (w *worker) recoverCore(p *process) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.retried || w.observed != p || p.alive() || w.ctx.Err() != nil || w.closing || w.view.Busy != "" || w.isPaused() {
+		return false
+	}
+	w.retried = true // One automatic attempt per controller, never a crash loop.
+	return w.beginLocked("recover", 0)
 }
 func (w *worker) stop() error {
 	if err := w.child.stop(); err != nil {
@@ -168,7 +208,7 @@ func (w *worker) readState(port int) error {
 		if e != nil {
 			return e
 		}
-		w.j = journal{Current: r}
+		w.j = journal{Current: r, DockVersion: version}
 		if err = saveJSON(filepath.Join(w.home, "versions.json"), w.j); err != nil {
 			return err
 		}
@@ -254,6 +294,12 @@ func (w *worker) update(kind string) error {
 	return w.switchTo(candidate)
 }
 func (w *worker) switchTo(next release) error {
+	return w.tryChange(next, w.child.alive(), nil)
+}
+
+// Reuse the same crash-recoverable transaction for version and plugin changes.
+// Read the config only once the previous process has finished writing it.
+func (w *worker) tryChange(next release, keepRunning bool, edit func([]byte) ([]byte, error)) error {
 	if !validPair(next) {
 		return errors.New("没有可用的目标版本")
 	}
@@ -266,29 +312,45 @@ func (w *worker) switchTo(next release) error {
 	configName := filepath.Join(w.home, "config.yaml")
 	cfg, err := os.ReadFile(configName)
 	if err != nil {
-		if was {
-			_ = w.start(prior)
+		if (was || keepRunning) && w.ctx.Err() == nil {
+			return errors.Join(err, w.start(prior))
 		}
 		return err
+	}
+	updated := cfg
+	if edit != nil {
+		updated, err = edit(cfg)
+		if err != nil {
+			if (was || keepRunning) && w.ctx.Err() == nil {
+				return errors.Join(err, w.start(prior))
+			}
+			return err
+		}
 	}
 	marker, err := secret()
 	if err == nil {
 		err = saveJSON(filepath.Join(w.home, "trial.json"), trial{Commit: marker, Config: cfg})
 	}
 	if err != nil {
-		if was {
+		if (was || keepRunning) && w.ctx.Err() == nil {
 			return errors.Join(err, w.start(prior))
 		}
 		return err
 	}
-	newState := journal{Current: next, Commit: marker}
+	newState := journal{Current: next, Commit: marker, DockVersion: version}
 	if validPair(prior) && prior != next {
 		newState.Previous = &prior
 	} else {
 		newState.Previous = w.j.Previous
 	}
-	if err = w.start(next); err == nil {
-		if !was {
+	if !bytes.Equal(cfg, updated) {
+		err = atomicWrite(configName, updated, 0600)
+	}
+	if err == nil {
+		err = w.start(next)
+	}
+	if err == nil {
+		if !keepRunning {
 			err = w.stop()
 		}
 		if err == nil {
@@ -303,7 +365,7 @@ func (w *worker) switchTo(next release) error {
 			return errors.Join(err, restoreErr)
 		}
 		_ = os.Remove(filepath.Join(w.home, "trial.json"))
-		if was && w.ctx.Err() == nil {
+		if (was || keepRunning) && w.ctx.Err() == nil {
 			if e := w.start(prior); e != nil {
 				return fmt.Errorf("切换失败 (%v)，重新启动原版本也失败：%w", err, e)
 			}
@@ -316,16 +378,56 @@ func (w *worker) switchTo(next release) error {
 	w.note("已通过启动检查，版本切换完成", -1)
 	return nil
 }
+
+// Consider bundled components once per launcher upgrade. Don't undo an
+// intentional rollback on the next boot or downgrade a newer online update.
+func (w *worker) upgradeBundle() error {
+	r, err := loadBundle(w.home)
+	if err != nil {
+		return errors.Join(err, w.start(w.j.Current))
+	}
+	next := w.j.Current
+	if compare(r.Core.Version, next.Core.Version) > 0 {
+		next.Core = r.Core
+	}
+	if compare(r.Panel.Version, next.Panel.Version) > 0 {
+		next.Panel = r.Panel
+	}
+	var edit func([]byte) ([]byte, error)
+	if w.j.DockVersion == "" {
+		edit = func(raw []byte) ([]byte, error) { return migratePlugins(w.home, raw) }
+	}
+	if err := w.tryChange(next, true, edit); err != nil {
+		return err
+	}
+	w.note("已检查内置版本，保留原有账号与端口", -1)
+	return nil
+}
+
 func (w *worker) operate(action string, port int) error {
 	switch action {
 	case "boot":
 		if err := w.readState(port); err != nil {
 			return err
 		}
+		if w.isPaused() {
+			w.note("内核已手动停止，点击启动即可恢复", -1)
+			return nil
+		}
 		fallthrough
 	case "start":
+		if validPair(w.j.Current) && (w.j.DockVersion == "" || compare(version, w.j.DockVersion) > 0) {
+			err := w.upgradeBundle()
+			if w.child.alive() {
+				return errors.Join(err, w.markPaused(false))
+			}
+			return err
+		}
 		w.note("正在启动并检查内核…", -1)
 		if err := w.start(w.j.Current); err != nil {
+			return err
+		}
+		if err := w.markPaused(false); err != nil {
 			return err
 		}
 		w.note("本机服务已就绪", -1)
@@ -333,7 +435,28 @@ func (w *worker) operate(action string, port int) error {
 		if err := w.stop(); err != nil {
 			return err
 		}
+		if err := w.markPaused(true); err != nil {
+			return err
+		}
 		w.note("内核已停止，控制台仍可使用", -1)
+	case "recover":
+		w.note("内核意外退出，正在尝试恢复…", -1)
+		if err := w.start(w.j.Current); err != nil {
+			return err
+		}
+		w.note("内核已恢复。若锁屏后仍断连，请检查后台保活设置", -1)
+	case "plugins-on", "plugins-off":
+		enable := action == "plugins-on"
+		if err := w.tryChange(w.j.Current, w.child.alive(), func(raw []byte) ([]byte, error) {
+			return pluginConfig(raw, enable)
+		}); err != nil {
+			return err
+		}
+		if enable {
+			w.note("插件系统已开启，请在插件管理中选择可信插件", -1)
+		} else {
+			w.note("插件系统已关闭，已安装的插件文件会保留", -1)
+		}
 	case "restart":
 		if err := w.stop(); err != nil {
 			return err
@@ -371,9 +494,36 @@ func (w *worker) operate(action string, port int) error {
 	}
 	return nil
 }
+
+// A sticky Android service can be recreated even after the user stopped the
+// core but kept the console open. Never interpret that as a new start request.
+func (w *worker) isPaused() bool {
+	if runtime.GOOS != "android" {
+		return false
+	}
+	_, err := os.Stat(filepath.Join(w.home, "core.paused"))
+	return !os.IsNotExist(err)
+}
+
+func (w *worker) markPaused(paused bool) error {
+	if runtime.GOOS != "android" {
+		return nil
+	}
+	path := filepath.Join(w.home, "core.paused")
+	if paused {
+		return atomicWrite(path, []byte("stopped\n"), 0600)
+	}
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
+}
 func (w *worker) begin(action string, port int) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	return w.beginLocked(action, port)
+}
+func (w *worker) beginLocked(action string, port int) bool {
 	if w.closing || w.view.Busy != "" {
 		return false
 	}

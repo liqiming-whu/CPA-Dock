@@ -122,6 +122,22 @@
       <div class="message" id="status" role="status">
         <span id="message">正在连接本地服务…</span><progress id="progress" max="100" hidden></progress>
       </div>
+      <section class="card tools" aria-label="运行设置">
+        <div class="component" id="background-row" hidden>
+          <div class="icon gold"><svg><use href="#battery" /></svg></div>
+          <div class="info"><b>后台保活</b><span id="battery-state">锁屏后断连？检查电池和后台限制</span></div>
+          <a class="btn small" id="background" href="/android/background">去设置</a>
+        </div>
+        <div class="component">
+          <div class="icon green"><svg><use href="#plug" /></svg></div>
+          <div class="info">
+            <b>插件系统</b><span id="plugin-state">正在读取配置…</span>
+          </div>
+          <button class="text-btn" id="plugin-toggle" data-action="plugins-on" disabled>开启</button>
+          <a class="btn small" id="plugins" target="_blank" rel="noreferrer" aria-disabled="true"
+            >插件管理 <svg><use href="#external" /></svg></a>
+        </div>
+      </section>
       <div class="grid">
         <section class="card versions">
           <div class="head">
@@ -199,6 +215,12 @@
       <symbol id="box" viewBox="0 0 24 24">
         <rect x="2" y="4" width="20" height="16" rx="3" />
         <path d="M2 9h20M8 9v11" />
+      </symbol>
+      <symbol id="plug" viewBox="0 0 24 24">
+        <path d="M9 3v5m6-5v5M5 8h14m-2 0v4a5 5 0 0 1-10 0V8m5 9v4" />
+      </symbol>
+      <symbol id="battery" viewBox="0 0 24 24">
+        <rect x="2" y="6" width="18" height="12" rx="2" /><path d="M23 10v4M12 9l-3 3h4l-3 3" />
       </symbol>
     </svg>
   </body>

@@ -25,7 +25,7 @@ import (
 	"strings"
 )
 
-const version = "0.1.0"
+const version = "0.2.0"
 const defaultPort = 18317
 const maxArchive = 180 << 20
 const maxBinary = 380 << 20
@@ -44,9 +44,10 @@ type release struct {
 	Panel part `json:"panel"`
 }
 type journal struct {
-	Current  release  `json:"current"`
-	Previous *release `json:"previous,omitempty"`
-	Commit   string   `json:"commit,omitempty"`
+	DockVersion string   `json:"dockVersion,omitempty"`
+	Current     release  `json:"current"`
+	Previous    *release `json:"previous,omitempty"`
+	Commit      string   `json:"commit,omitempty"`
 }
 type asset struct {
 	Version string `json:"version"`

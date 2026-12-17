@@ -89,10 +89,19 @@ function paint(v) {
   const url = 'http://127.0.0.1:' + port;
   $('address').textContent = port ? url + '/v1' : '尚未分配地址';
   $('copy-url').disabled = !port;
-  for (const k of ['panel', 'siwc']) {
+  $('background-row').hidden = !v.platform.startsWith('android');
+  const known = typeof v.pluginsEnabled === 'boolean';
+  const on = v.pluginsEnabled === true;
+  if (!busy) {
+    $('plugin-state').textContent = !known ? '无法读取配置' : !on ? '已关闭' :
+      !running ? '已开启 · 内核已停止' : !v.panelEnabled ? '已开启 · 面板已关闭' : '已开启 · 仅安装可信插件';
+    $('plugin-toggle').dataset.action = on ? 'plugins-off' : 'plugins-on';
+    $('plugin-toggle').textContent = on ? '关闭' : '开启';
+  }
+  for (const [k, route] of Object.entries({ panel: 'login', siwc: 'oauth', plugins: 'plugins' })) {
     const a = $(k),
-      ok = running && v.panelEnabled && !ended;
-    if (ok) a.href = url + '/management.html#/' + (k === 'siwc' ? 'oauth' : 'login');
+      ok = running && v.panelEnabled && !ended && (k !== 'plugins' || (on && !loading));
+    if (ok) a.href = url + '/management.html#/' + route;
     else a.removeAttribute('href');
     a.setAttribute('aria-disabled', String(!ok));
     if (v.platform.startsWith('android')) a.target = '_self';
@@ -109,6 +118,8 @@ function paint(v) {
     rollback: !v.previous,
     core: !v.canCore,
     panel: !v.canPanel,
+    'plugins-on': !known,
+    'plugins-off': !known,
   };
   for (const el of document.querySelectorAll('[data-action]'))
     el.disabled = ended || (el.dataset.action !== 'quit' && (loading || !!defs[el.dataset.action]));
@@ -204,6 +215,16 @@ for (const b of document.querySelectorAll('[data-action]'))
         b.textContent,
         label +
           '。切换时会短暂重启并检查服务，失败时尝试恢复原版本。账号目录会保留。请先等待进行中的请求完成。',
+        () => act(k),
+      );
+    } else if (k === 'plugins-on' || k === 'plugins-off') {
+      const turnOn = k === 'plugins-on';
+      modal(
+        (turnOn ? '开启' : '关闭') + '插件系统',
+        (turnOn
+          ? '内核会加载已配置的原生插件。插件能接触请求和凭证，请确认目录中只有可信文件。'
+          : '所有插件将停止工作，已有文件和设置会保留。') +
+          (snapshot.running ? '\n\n内核将短暂重启，正在进行的请求会中断。' : '\n\n内核会短暂试启动，检查完成后保持停止。'),
         () => act(k),
       );
     } else if (k === 'quit') modal('退出 CPA Dock', '将同时停止本实例启动的内核。', () => act(k));

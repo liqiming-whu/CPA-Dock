@@ -11,6 +11,6 @@
 
 ## 获取源文件
 
-从 [v0.1.0 发布页](https://github.com/liqiming-whu/CPA-Dock/releases/tag/v0.1.0) 下载 CPA-Dock-Android-runtime-sources.zip。里面有 PRoot、talloc、libandroid-shmem、glibc 的源文件及 Termux 构建配方。核对发行页的 SHA256SUMS.txt。自行构建方式见 docs/BUILD.md。
+从 [v0.2.0 发布页](https://github.com/liqiming-whu/CPA-Dock/releases/tag/v0.2.0) 下载 CPA-Dock-Android-runtime-sources.zip。里面有 PRoot、talloc、libandroid-shmem、glibc 的源文件及 Termux 构建配方。核对发行页的 SHA256SUMS.txt。自行构建方式见 docs/BUILD.md。
 
 可在自行构建的 Gradle APK 中替换相应的 ARM64 原生程序及动态库，通过调试签名在自有设备上测试。

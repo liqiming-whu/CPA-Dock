@@ -43,9 +43,9 @@ try {
     { timeout: 70000 },
   );
   await page.screenshot({ path: 'build/updates-ready.png', fullPage: true });
-  for (const [kind, old, goal] of [
-    ['core', 'v8.1.27', 'v8.1.28'],
-    ['panel', 'v1.29.7', 'v1.29.8'],
+  for (const [kind, old] of [
+    ['core', 'v8.1.27'],
+    ['panel', 'v1.29.7'],
   ]) {
     const previous = await page.locator('#' + kind + '-ver').innerText();
     assert(previous.startsWith(old) && previous.includes('→'));

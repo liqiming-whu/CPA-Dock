@@ -40,6 +40,7 @@ public final class DockService extends Service {
     @Override public int onStartCommand(Intent intent,int flags,int id){
         if(intent!=null && "top.venuslee.cpadock.STOP".equals(intent.getAction())){
             stopWorker();
+            if(!started)stopSelf(id);
             return START_NOT_STICKY;
         }
         getSystemService(NotificationManager.class).createNotificationChannel(
@@ -54,7 +55,9 @@ public final class DockService extends Service {
             started=true;ending=false;state(null,null);
             new Thread(this::runWorker,"dock-launcher").start();
         }
-        return START_NOT_STICKY;
+        // When Android reclaims the process it may restart this foreground
+        // service with a null intent. Explicit stops never take this route.
+        return ending ? START_NOT_STICKY : START_STICKY;
     }
     private void unpack(File base)throws IOException{
         File stamp=new File(base,"runtime-1.ready");
@@ -102,16 +105,28 @@ public final class DockService extends Service {
             pb.environment().put("TMPDIR",new File(base,"tmp").getAbsolutePath());
             pb.environment().put("SSL_CERT_FILE",new File(base,"rootfs/etc/ssl/certs/ca-certificates.crt").getAbsolutePath());
             pb.redirectErrorStream(true);
-            Process p=pb.start();child=p;
-            if(ending)p.destroy();
-            try(BufferedReader r=new BufferedReader(new InputStreamReader(p.getInputStream(),StandardCharsets.UTF_8))){
-                for(String line;(line=r.readLine())!=null;){
-                    if(!line.matches("http://127\\.0\\.0\\.1:[0-9]{1,5}/#[0-9a-f]{64}"))continue;
-                    String target=line;
-                    ui.post(()->{if(started&&!ending)state(target,null);});
+            for(int attempt=0;attempt<2&&!ending;attempt++){
+                // The former controller can still hold run.lock briefly after
+                // the OS recreates the service. Retry only an abnormal exit.
+                if(attempt>0){
+                    ui.post(()->{if(!ending)state(null,null);});
+                    TimeUnit.SECONDS.sleep(4);
+                    if(ending)break;
+                }
+                Process p=pb.start();child=p;
+                if(ending)p.destroy();
+                try(BufferedReader r=new BufferedReader(new InputStreamReader(p.getInputStream(),StandardCharsets.UTF_8))){
+                    for(String line;(line=r.readLine())!=null;){
+                        if(!line.matches("http://127\\.0\\.0\\.1:[0-9]{1,5}/#[0-9a-f]{64}"))continue;
+                        String target=line;
+                        ui.post(()->{if(started&&!ending)state(target,null);});
+                    }
+                }
+                if(p.waitFor()==0||ending){
+                    result="CPA Dock 已退出。点这里重新启动";
+                    break;
                 }
             }
-            if(p.waitFor()==0||ending)result="CPA Dock 已退出。点这里重新启动";
         }catch(IOException|RuntimeException ignored){
             // Never send application keys or session URLs to logcat.
         }catch(InterruptedException e){Thread.currentThread().interrupt();}

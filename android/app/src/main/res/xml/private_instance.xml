@@ -1,0 +1,8 @@
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="cpadock"/>
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="cpadock"/>
+    </device-transfer>
+</data-extraction-rules>

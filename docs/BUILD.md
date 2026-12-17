@@ -34,7 +34,7 @@ python -B -X utf8 scripts/build.py android
 python -B -X utf8 scripts/sign_android.py --verify dist/CPA-Dock-Android-arm64.apk
 ~~~
 
-第一份固定签名 APK 的包名为 `top.venuslee.cpadock`，版本号 0.1.0（2）。下一版可执行 `python scripts/build.py android --version-code 3 --version-name 0.1.1`，并同步更新项目中的默认版本。切换电脑时，在可信目录按私有备份中的说明恢复原证书与私钥。脚本不会生成替代密钥。
+固定签名 APK 的包名为 `top.venuslee.cpadock`，0.2.0 使用 versionCode 3。后续升级应递增 versionCode，并同步更新 Gradle 和打包脚本中的默认版本。切换电脑时，在可信目录按私有备份中的说明恢复原证书与私钥。脚本不会生成替代密钥。
 
 无发布密钥的开发者可执行 `python scripts/build.py android --debug`。输出文件名带 -debug，包名额外带 .debug，不会占用发布版的包名。请勿将密钥、口令、恢复材料或签名目录打入源码包。
 
@@ -60,7 +60,31 @@ node tests/upgrade_ui.mjs build/dock-old.exe
 
 `older_package.py` 构建只用于测试的 Windows x64 旧版，内核 8.1.27，面板 1.29.7。升级测试会通过公网查询测试当时的最新稳定版本。测试需要网络连接，无法访问 GitHub 时可先单独运行 `go test ./...` 和未带 `--check` 的 smoke。
 
-在 Linux x86_64 上安装 qemu-user 或指定 QEMU_AARCH64 为 qemu-aarch64 路径后，可执行 `python3 tests/arm_core.py`，验证 APK 中提取的用户空间能否加载发布时固定的 ARM64 内核。它只覆盖加载器、glibc 和内核，不能替代 Android 上的 Java 服务、PRoot 和 WebView 真机验证。
+### 插件与安卓后台
+
+使用正式包测试过渡时，把 v0.1.0 的 Windows x64 原版放在 dist 之外。测试脚本先检查原包摘要，然后在临时目录里运行两版。安卓测试依赖 JUnit 和 Robolectric，首次需要网络拉取依赖及系统镜像。正式 APK 不包含测试依赖。
+
+~~~powershell
+python tests/upgrade_dock.py "build/previous/CPA-Dock-Windows-amd64.exe"
+android\gradlew.bat -p android :app:testDebugUnitTest :app:lintRelease
+~~~
+
+`tests/plugin_probe.c` 是不收集任何数据的测试插件。以下示例使用 Android NDK 自带的 LLVM 为两个平台编译测试用库，只放在 build 目录。额外的 `--store` 选项会通过测试实例联网读取插件商店。
+
+~~~powershell
+$llvm = Join-Path $env:ANDROID_HOME 'ndk\27.2.12479018\toolchains\llvm\prebuilt\windows-x86_64\bin'
+& "$llvm\clang.exe" --target=x86_64-windows-msvc -ffreestanding -c tests/plugin_probe.c -o build/probe.obj
+& "$llvm\ld.lld.exe" -flavor link /dll /noentry /nodefaultlib /machine:X64 /out:build/dock-probe.dll build/probe.obj
+& "$llvm\clang.exe" --target=aarch64-unknown-linux-gnu -ffreestanding -fPIC -fno-stack-protector -c tests/plugin_probe.c -o build/probe.o
+& "$llvm\ld.lld.exe" -shared -o build/dock-probe.so build/probe.o
+node scripts/smoke.mjs dist/CPA-Dock-Windows-amd64.exe --ui --check --probe --store
+~~~
+
+在 Linux x86_64 上安装 qemu-user 后，执行 `python3 tests/arm_core.py` 测试正式 APK 中的 glibc 和对应 ARM64 内核。若同时安装 PRoot，可再执行下列测试。内核会派生 ARM64 进程做插件预检，PRoot 会将它也交给 QEMU。这里的 PRoot 是测试主机的程序，安卓系统和设备上的 PRoot 仍需实测。
+
+~~~sh
+PROOT="$(command -v proot)" QEMU_AARCH64="$(command -v qemu-aarch64)" python3 tests/arm_core.py --probe
+~~~
 
 ## 桌面命令行
 

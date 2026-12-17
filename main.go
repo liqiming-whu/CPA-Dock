@@ -109,7 +109,7 @@ func (c *control) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "quit":
 		jsonOut(w, 200, "ok")
 		c.exit()
-	case "start", "stop", "restart", "port", "check", "core", "panel", "rollback", "restore":
+	case "start", "stop", "restart", "port", "check", "core", "panel", "rollback", "restore", "plugins-on", "plugins-off":
 		if !c.mgr.begin(req.Action, req.Port) {
 			jsonOut(w, 409, "有操作正在进行")
 			return

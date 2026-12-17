@@ -23,6 +23,7 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
     private WebView web;
@@ -30,6 +31,7 @@ public final class MainActivity extends Activity {
     private DockService bound;
     private String shown;
     private boolean connected;
+    private BackgroundSettings background;
     private final ServiceConnection connection = new ServiceConnection() {
         @Override public void onServiceConnected(ComponentName component, IBinder binder) {
             bound = ((DockService.LocalBinder) binder).service();
@@ -53,6 +55,7 @@ public final class MainActivity extends Activity {
             });
         }
         web = new WebView(this);
+        background = new BackgroundSettings(this);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -64,10 +67,18 @@ public final class MainActivity extends Activity {
         // Only our isolated control page lives here. No JS-to-Java bridge, no
         // access by third-party login pages to the controller's session.
         web.setWebViewClient(new WebViewClient(){
+            @Override public void onPageFinished(WebView view, String url) {
+                refreshBackground();
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri u = request.getUrl();
                 if (!request.isForMainFrame()) return true;
                 if ("http".equals(u.getScheme()) && "127.0.0.1".equals(u.getHost()) && u.getUserInfo() == null) {
+                    if (shown != null && u.getPort() == Uri.parse(shown).getPort() &&
+                            "/android/background".equals(u.getPath()) && request.hasGesture() && !request.isRedirect()) {
+                        background.show();
+                        return true;
+                    }
                     if (shown != null && u.getPort() == Uri.parse(shown).getPort() && "/".equals(u.getPath())) return false;
                     if ("/management.html".equals(u.getPath()) && u.getPort() >= 1024 && request.hasGesture()) {
                         try {startActivity(new Intent(Intent.ACTION_VIEW,u).addCategory(Intent.CATEGORY_BROWSABLE));}
@@ -89,6 +100,17 @@ public final class MainActivity extends Activity {
         if(Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},1);
         attach();
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        refreshBackground();
+    }
+    private void refreshBackground() {
+        if (shown == null || isFinishing() || isDestroyed()) return;
+        String origin = "http://127.0.0.1:" + Uri.parse(shown).getPort();
+        web.evaluateJavascript("if(location.origin===" + JSONObject.quote(origin) + "){" +
+            "const label=document.getElementById('battery-state');if(label)label.textContent=" +
+            JSONObject.quote(background.summary()) + ";}", null);
     }
     private void attach(){
         splash.setText("CPA Dock\n正在准备本机服务…");

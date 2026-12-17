@@ -363,6 +363,31 @@ progress {
 .component + .component {
   border-top: 1px solid var(--line);
 }
+.tools {
+  margin-bottom: 20px;
+  padding-block: 0;
+}
+.tools .component {
+  min-height: 78px;
+  padding: 14px 0;
+}
+.tools [hidden] + .component {
+  border: 0;
+}
+#plugin-toggle {
+  margin-left: auto;
+  font-size: 13px;
+}
+#plugins {
+  margin-left: 0;
+  white-space: nowrap;
+}
+@media (max-width: 880px) {
+  .card.tools { padding-block: 0; margin-bottom: 14px; }
+}
+@media (max-width: 420px) {
+  .tools .component .icon, #plugins svg { display: none; }
+}
 .icon {
   height: 42px;
   width: 42px;

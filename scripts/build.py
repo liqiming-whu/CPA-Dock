@@ -19,7 +19,7 @@ CACHE = BUILD / 'cache'
 DIST = ROOT / 'dist'
 PKG = ROOT / 'packaging'
 LOCK = json.loads((PKG / 'release-lock.json').read_text(encoding='utf-8'))
-VERSION = '0.1.0'
+VERSION = '0.2.0'
 WIN = os.name == 'nt'
 
 
@@ -92,7 +92,7 @@ def mac(arch):
     exe = BUILD / ('CPA-Dock-darwin-' + arch)
     compile_bin('darwin', arch, exe)
     info = dict(CFBundleName='CPA Dock', CFBundleDisplayName='CPA Dock',
-                CFBundleIdentifier='top.venuslee.cpadock', CFBundleVersion='1',
+                CFBundleIdentifier='top.venuslee.cpadock', CFBundleVersion='2',
                 CFBundleShortVersionString=VERSION, CFBundleExecutable='CPA-Dock',
                 CFBundlePackageType='APPL', CFBundleIconFile='app.icns',
                 LSMinimumSystemVersion='12.0', LSUIElement=True,
@@ -182,7 +182,7 @@ def main():
     p.add_argument('--arch',choices=['all','arm64','amd64'],default='all')
     p.add_argument('--offline',action='store_true',help='Use Gradle offline caches')
     p.add_argument('--debug', action='store_true', help='Separate Android debug package, never overwrite the release')
-    p.add_argument('--version-code', type=int, default=2, help='Android versionCode')
+    p.add_argument('--version-code', type=int, default=3, help='Android versionCode')
     p.add_argument('--version-name', default=VERSION, help='Android versionName')
     args = p.parse_args()
     DIST.mkdir(parents=True, exist_ok=True)
@@ -201,7 +201,8 @@ def main():
     shutil.copyfile(ROOT/'THIRD_PARTY.md',DIST/'THIRD_PARTY.md')
     shutil.copyfile(PKG/'使用说明.txt',DIST/'使用说明.txt')
     sums=[hashlib.sha256(f.read_bytes()).hexdigest()+'  '+f.name for f in sorted(DIST.iterdir())
-          if f.suffix.lower() in {'.exe','.zip','.apk'}]
+          if f.name=='THIRD_PARTY.md' or (f.suffix.lower() in {'.exe','.zip','.apk'}
+          and (args.debug or not f.name.endswith('-debug.apk')))]
     (DIST/'SHA256SUMS.txt').write_text('\n'.join(sums)+'\n',encoding='utf-8')
 
 

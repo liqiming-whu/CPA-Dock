@@ -63,12 +63,14 @@ func panelMatches(port int, expected string) bool {
 	body, e := readBounded(r.Body, maxPanel)
 	return r.StatusCode == 200 && e == nil && digest(body) == expected
 }
-func childEnv() []string {
-	var out []string
+func childEnv(temp string) []string {
+	// The plugin host needs a writable coordination lock even when it can
+	// create shadow copies next to the library. Never depend on a shared cache.
+	out := []string{"TEMP=" + temp, "TMP=" + temp, "TMPDIR=" + temp}
 	for _, v := range os.Environ() {
 		k, _, _ := strings.Cut(v, "=")
 		switch strings.ToUpper(k) {
-		case "PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR", "HOME", "USERPROFILE", "LANG", "LC_ALL", "LOCALAPPDATA", "APPDATA", "HOMEDRIVE", "HOMEPATH", "SSL_CERT_FILE", "SSL_CERT_DIR", "ALL_PROXY", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "ANDROID_ROOT", "ANDROID_DATA", "ANDROID_RUNTIME_ROOT", "ANDROID_TZDATA_ROOT", "EXTERNAL_STORAGE", "TZ":
+		case "PATH", "SYSTEMROOT", "WINDIR", "HOME", "USERPROFILE", "LANG", "LC_ALL", "LOCALAPPDATA", "APPDATA", "HOMEDRIVE", "HOMEPATH", "SSL_CERT_FILE", "SSL_CERT_DIR", "ALL_PROXY", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "ANDROID_ROOT", "ANDROID_DATA", "ANDROID_RUNTIME_ROOT", "ANDROID_TZDATA_ROOT", "EXTERNAL_STORAGE", "TZ":
 			out = append(out, v)
 		}
 	}
@@ -77,7 +79,7 @@ func childEnv() []string {
 func commandFor(home, nativeDir string, r release) *exec.Cmd {
 	core := partPath("core", r.Core)
 	panel := partPath("panel", r.Panel)
-	env := childEnv()
+	var env []string
 	var cmd *exec.Cmd
 	if runtime.GOOS == "android" {
 		base := filepath.Dir(home)
@@ -86,7 +88,7 @@ func commandFor(home, nativeDir string, r release) *exec.Cmd {
 		env = []string{"PROOT_LOADER=" + filepath.Join(nativeDir, "libproot_loader.so"), "PROOT_TMP_DIR=" + filepath.Join(base, "tmp"), "LD_LIBRARY_PATH=" + filepath.Join(base, "lib"), "PROOT_NO_SECCOMP=1", "PATH=/usr/local/bin:/usr/local/sbin:/usr/bin:/bin", "HOME=/opt/cpa", "TMPDIR=/tmp", "MANAGEMENT_STATIC_PATH=" + inner + panel, "LANG=C.UTF-8"}
 	} else {
 		cmd = exec.Command(filepath.Join(home, core), "-config", "config.yaml", "-local-model")
-		env = append(env, "MANAGEMENT_STATIC_PATH="+filepath.Join(home, panel))
+		env = append(childEnv(filepath.Join(home, "tmp")), "MANAGEMENT_STATIC_PATH="+filepath.Join(home, panel))
 	}
 	cmd.Dir = home
 	cmd.Env = env
@@ -107,6 +109,11 @@ func startCore(ctx context.Context, home, nativeDir string, r release, port int,
 	}
 	if err := portFree(port); err != nil {
 		return nil, err
+	}
+	if runtime.GOOS != "android" {
+		if err := os.MkdirAll(filepath.Join(home, "tmp"), 0700); err != nil {
+			return nil, fmt.Errorf("无法创建实例临时目录：%w", err)
+		}
 	}
 	cmd := commandFor(home, nativeDir, r)
 	p := &process{cmd: cmd, done: make(chan struct{})}

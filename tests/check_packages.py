@@ -33,6 +33,9 @@ def payload(boot,archive):
     assert archive in boot, 'missing pinned core package'
     assert b'CPA Dock' in boot
     assert b'X-Dock-Session' in boot
+    assert b'id="plugin-toggle"' in boot and b'id="plugins"' in boot
+    assert b'/android/background' in boot
+    assert b'dock-probe' not in boot
 
 def test_pe(data,arm):
     assert data[:2]==b'MZ'
@@ -73,6 +76,7 @@ for arch in ('amd64','arm64'):
         assert z.testzip() is None
         pre='CPA Dock.app/Contents/'
         info=plistlib.loads(z.read(pre+'Info.plist'))
+        assert info['CFBundleShortVersionString']=='0.2.0' and info['CFBundleVersion']=='2'
         exe=pre+'MacOS/'+info['CFBundleExecutable']
         assert (z.getinfo(exe).external_attr>>16)&0o111
         assert z.read(pre+'Resources/app.icns').startswith(b'icns')
@@ -92,6 +96,10 @@ with ZipFile(dist/android_name) as z:
     for notice in (root/'licenses').glob('*.txt'):
         assert z.read('assets/licenses/'+notice.name)==notice.read_bytes()
     assert 'classes.dex' in z.namelist()
+    dex=z.read('classes.dex')
+    assert b'BackgroundSettings' in dex and b'android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS' in dex
+    assert not any(b in dex for b in (b'robolectric', b'BackgroundTest', b'dock-probe'))
+    assert all('dock-probe' not in name for name in z.namelist())
     for lib in ('libcpadock.so','libproot.so','libproot_loader.so'):
         test_elf(z.read('lib/arm64-v8a/'+lib))
     app=z.read('lib/arm64-v8a/libcpadock.so')

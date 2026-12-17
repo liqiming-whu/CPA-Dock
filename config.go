@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"gopkg.in/yaml.v3"
@@ -26,6 +27,9 @@ type preferences struct {
 		Key     string `yaml:"secret-key"`
 		Disable bool   `yaml:"disable-control-panel"`
 	} `yaml:"management"`
+	Plugins struct {
+		Enabled bool `yaml:"enabled"`
+	} `yaml:"plugins"`
 }
 
 func validatePort(port int) error {
@@ -92,10 +96,106 @@ access:
 oauth:
   auth-dir: "./oauth"
 plugins:
-  enabled: false
+  enabled: %t
   dir: "./plugins"
-`, port, key, api)
+`, port, key, api, emptyPlugins(home))
 	return atomicWrite(cfg, []byte(body), 0600)
+}
+
+// Only adopt the old, uncustomized 0.1 default in an empty local directory.
+// Native libraries must never start just because the user replaced the launcher.
+func emptyPlugins(home string) bool {
+	dir := filepath.Join(home, "plugins")
+	info, err := os.Lstat(dir)
+	if os.IsNotExist(err) {
+		return true
+	}
+	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return false
+	}
+	files, err := os.ReadDir(dir)
+	return err == nil && len(files) == 0
+}
+func migratePlugins(home string, raw []byte) ([]byte, error) {
+	if !emptyPlugins(home) || len(raw) > 8<<20 {
+		return raw, nil
+	}
+	var doc struct {
+		Plugins yaml.Node `yaml:"plugins"`
+	}
+	if yaml.Unmarshal(raw, &doc) != nil || len(doc.Plugins.Content) != 4 {
+		return raw, nil
+	}
+	section := doc.Plugins.Content
+	if section[0].Value != "enabled" || section[1].Value != "false" || section[1].Tag != "!!bool" ||
+		section[2].Value != "dir" || section[3].Value != "./plugins" || section[1].LineComment != "" {
+		return raw, nil
+	}
+	changed, err := pluginConfig(raw, true)
+	if err != nil {
+		return raw, nil // Leave non-standard layouts to the upstream editor.
+	}
+	return changed, nil
+}
+
+// Edit the global flag, not any identically named per-plugin options. Avoid
+// re-serializing OAuth, comments, plugin data or unrelated future YAML fields.
+func pluginConfig(raw []byte, enabled bool) ([]byte, error) {
+	bad := errors.New("无法安全修改 plugins.enabled，请用管理面板的配置编辑器修改")
+	var doc struct {
+		Plugins yaml.Node `yaml:"plugins"`
+	}
+	if len(raw) > 8<<20 || yaml.Unmarshal(raw, &doc) != nil {
+		return nil, bad
+	}
+	value := strconv.FormatBool(enabled)
+	section := doc.Plugins
+	changed := raw
+	switch {
+	case section.Kind == 0:
+		changed = append(bytes.Clone(raw), "\nplugins:\n  enabled: "+value+"\n"...)
+	case section.Kind == yaml.MappingNode && section.Anchor == "" && section.Style&yaml.FlowStyle == 0:
+		lines := strings.Split(string(raw), "\n")
+		idx := -1
+		for i := 0; i+1 < len(section.Content); i += 2 {
+			k, v := section.Content[i], section.Content[i+1]
+			if k.Value == "enabled" {
+				if v.Tag != "!!bool" || v.Anchor != "" || k.Line != v.Line || v.Style != 0 {
+					return nil, bad
+				}
+				idx = k.Line - 1
+				break
+			}
+		}
+		if idx < 0 {
+			if len(section.Content) == 0 {
+				return nil, bad
+			}
+			first := section.Content[0]
+			if first.Line < 1 || first.Line > len(lines) || first.Column < 1 {
+				return nil, bad
+			}
+			lines[first.Line-1] = strings.Repeat(" ", first.Column-1) + "enabled: " + value + "\n" + lines[first.Line-1]
+		} else {
+			if idx >= len(lines) {
+				return nil, bad
+			}
+			left, right, ok := strings.Cut(lines[idx], ":")
+			if !ok || strings.TrimSpace(left) != "enabled" {
+				return nil, bad
+			}
+			body, _, _ := strings.Cut(right, "#")
+			lines[idx] = left + ":" + strings.Replace(right, strings.TrimSpace(body), value, 1)
+		}
+		changed = []byte(strings.Join(lines, "\n"))
+	default:
+		return nil, bad
+	}
+	var check preferences
+	if yaml.Unmarshal(changed, &check) != nil || check.Plugins.Enabled != enabled {
+		return nil, bad
+	}
+	return changed, nil
 }
 func settings(home string) (preferences, error) {
 	p := preferences{}
